@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weather & AQI App</title>
+
+<style>
+body{
+    font-family: Arial, sans-serif;
+    background:#0f172a;
+    color:white;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    margin:0;
+}
+
+.card{
+    width:350px;
+    background:#1e293b;
+    padding:25px;
+    border-radius:20px;
+    text-align:center;
+    box-shadow:0 0 15px rgba(0,0,0,.3);
+}
+
+button{
+    padding:12px 18px;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+    margin-top:15px;
+    font-size:16px;
+}
+
+.data{
+    margin-top:20px;
+    line-height:1.8;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+    <h2>Weather + AQI</h2>
+
+    <p>Allow location access</p>
+
+    <button onclick="getLocation()">
+        Get My Weather
+    </button>
+
+    <div class="data" id="result">
+        Waiting...
+    </div>
+</div>
+
+<script>
+
+async function getLocation() {
+    document.getElementById("result").innerHTML="Loading...";
+
+    if(!navigator.geolocation){
+        document.getElementById("result").innerHTML=
+        "Geolocation not supported";
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        showData,
+        showError
+    );
+}
+
+async function showData(position){
+
+    const lat = position.coords.latitude;
+    const lon = position.coords.longitude;
+
+    try{
+
+        // City Name
+        const cityRes = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`
+        );
+
+        const cityData = await cityRes.json();
+
+        const city =
+        cityData.address.city ||
+        cityData.address.town ||
+        cityData.address.village ||
+        cityData.address.state ||
+        "Unknown";
+
+
+        // Temperature
+        const weatherRes = await fetch(
+`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`
+);
+
+        const weatherData = await weatherRes.json();
+
+        const temp =
+        weatherData.current.temperature_2m;
+
+
+        // AQI
+        const aqiRes = await fetch(
+        `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi`
+        );
+
+        const aqiData = await aqiRes.json();
+
+        const aqi =
+        aqiData.current.us_aqi;
+
+
+        let status;
+
+        if(aqi<=50)
+            status="Good 🟢";
+        else if(aqi<=100)
+            status="Moderate 🟡";
+        else if(aqi<=150)
+            status="Sensitive 🟠";
+        else if(aqi<=200)
+            status="Unhealthy 🔴";
+        else
+            status="Hazardous ⚫";
+
+
+        document.getElementById("result").innerHTML=`
+
+        📍 <b>${city}</b><br><br>
+
+        🌡 Temperature: ${temp}°C<br><br>
+
+        🌫 AQI: ${aqi}<br><br>
+
+        ${status}
+
+        `;
+
+    }
+    catch(error){
+
+        console.log(error);
+
+        document.getElementById("result").innerHTML=
+        "Error fetching data";
+    }
+
+}
+
+function showError(error){
+
+    document.getElementById("result").innerHTML=
+    "Please allow location access";
+
+}
+
+</script>
